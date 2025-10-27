@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz Registration</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <div class="card animated-card login-card">
+            <div class="login-content">
+                <div class="login-form">
+                    <h1>Welcome!</h1>
+                    <p class="subtitle">Please fill in your details to continue</p>
+                    <form id="registrationForm">
+                        <div class="form-group">
+                            <label for="name">👤 Full Name</label>
+                            <input type="text" id="name" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="email">📧 VITAP Email Address</label>
+                            <input type="email" id="email" placeholder="example@vitapstudent.ac.in" required>
+                            <small style="color: #666; font-size: 12px;">Must be a valid VITAP student email</small>
+                        </div>
+                        <div class="form-group">
+                            <label for="regNumber">🎫 Registration Number</label>
+                            <input type="text" id="regNumber" placeholder="21CS1234 or 21CS12345" required>
+                            <small style="color: #666; font-size: 12px;">Format: XXAAAXXXX or XXAAAXXXXX (e.g., 21CS1234 or 21CS12345)</small>
+                        </div>
+                        <button type="submit" class="btn btn-primary pulse">Continue 🚀</button>
+                    </form>
+                    
+                    <!-- Hidden Admin Login at Bottom -->
+                    <div class="admin-login-section" style="margin-top: 50px; padding-top: 20px; border-top: 1px solid #e0e0e0;">
+                        <h3 style="color: #666; font-size: 14px; margin-bottom: 10px;">Administrator Access</h3>
+                        <form id="adminLoginForm" style="display: flex; gap: 10px; align-items: center;">
+                            <input type="text" id="adminUsername" placeholder="Username" style="padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 12px;">
+                            <input type="password" id="adminPassword" placeholder="Password" style="padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 12px;">
+                            <button type="submit" style="padding: 8px 15px; background: #667eea; color: white; border: none; border-radius: 4px; font-size: 12px; cursor: pointer;">Login</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="app.js"></script>
+    <script>
+        // Validation functions
+        function validateEmail(email) {
+            const vitapDomain = /^[a-zA-Z0-9._%+-]+@vitapstudent\.ac\.in$/;
+            return vitapDomain.test(email);
+        }
+
+        function validateRegNumber(regNumber) {
+            // Support both XXAAAXXXX and XXAAAXXXXX formats
+            const regPattern1 = /^\d{2}[A-Z]{3}\d{4}$/; // XXAAAXXXX
+            const regPattern2 = /^\d{2}[A-Z]{3}\d{5}$/; // XXAAAXXXXX
+            return regPattern1.test(regNumber) || regPattern2.test(regNumber);
+        }
+
+        // Real-time validation
+        document.getElementById('email').addEventListener('blur', function() {
+            const email = this.value;
+            if (email && !validateEmail(email)) {
+                this.style.borderColor = '#dc3545';
+                alert('Please use a valid VITAP student email (example@vitapstudent.ac.in)');
+            } else {
+                this.style.borderColor = '#e0e0e0';
+            }
+        });
+
+        document.getElementById('regNumber').addEventListener('blur', function() {
+            const regNumber = this.value;
+            if (regNumber && !validateRegNumber(regNumber)) {
+                this.style.borderColor = '#dc3545';
+                alert('Registration number must be in format XXAAAXXXX or XXAAAXXXXX (e.g., 21CS1234 or 21CS12345)');
+            } else {
+                this.style.borderColor = '#e0e0e0';
+            }
+        });
+
+        document.getElementById('registrationForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const name = document.getElementById('name').value.trim();
+            const email = document.getElementById('email').value.trim();
+            const regNumber = document.getElementById('regNumber').value.trim();
+
+            // Validation
+            if (!name) {
+                alert('Please enter your full name');
+                return;
+            }
+
+            if (!validateEmail(email)) {
+                alert('Please use a valid VITAP student email (example@vitapstudent.ac.in)');
+                return;
+            }
+
+            if (!validateRegNumber(regNumber)) {
+                alert('Registration number must be in format XXAAAXXXX or XXAAAXXXXX (e.g., 21CS1234 or 21CS12345)');
+                return;
+            }
+
+            // Check if user already exists
+            const existingUsers = JSON.parse(localStorage.getItem('registeredUsers')) || [];
+            const userKey = `${email}_${regNumber}`;
+            
+            if (existingUsers.includes(userKey)) {
+                alert('This email and registration number combination is already registered. Please use different credentials.');
+                return;
+            }
+
+            const userData = {
+                name: name,
+                email: email,
+                regNumber: regNumber
+            };
+            
+            // Save user to registered users list
+            existingUsers.push(userKey);
+            localStorage.setItem('registeredUsers', JSON.stringify(existingUsers));
+            
+            sessionStorage.setItem('currentUser', JSON.stringify(userData));
+            
+            setTimeout(() => {
+                window.location.href = 'avatar-selection.html';
+            }, 500);
+        });
+
+        // Handle admin login
+        document.getElementById('adminLoginForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const username = document.getElementById('adminUsername').value;
+            const password = document.getElementById('adminPassword').value;
+            
+            if (username === 'admin' && password === 'ngc2k25') {
+                sessionStorage.setItem('isAdmin', 'true');
+                window.location.href = 'admin-dashboard.html';
+            } else {
+                alert('Invalid admin credentials');
+            }
+        });
+    </script>
+</body>
+</html>

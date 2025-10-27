@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Choose Your Avatar</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container gamified">
+        <div class="card wide animated-card">
+            <h1>🎭 Choose Your Avatar</h1>
+            <p class="subtitle">Pick your companion for the quiz journey!</p>
+            
+            <div class="avatar-grid">
+                <div class="avatar-option" data-avatar="🐱" onclick="selectAvatar('🐱', 'Cat')">
+                    <div class="avatar-icon">🐱</div>
+                    <p>Curious Cat</p>
+                </div>
+                <div class="avatar-option" data-avatar="🐶" onclick="selectAvatar('🐶', 'Dog')">
+                    <div class="avatar-icon">🐶</div>
+                    <p>Happy Dog</p>
+                </div>
+                <div class="avatar-option" data-avatar="🐼" onclick="selectAvatar('🐼', 'Panda')">
+                    <div class="avatar-icon">🐼</div>
+                    <p>Wise Panda</p>
+                </div>
+                <div class="avatar-option" data-avatar="🦊" onclick="selectAvatar('🦊', 'Fox')">
+                    <div class="avatar-icon">🦊</div>
+                    <p>Clever Fox</p>
+                </div>
+                <div class="avatar-option" data-avatar="🐨" onclick="selectAvatar('🐨', 'Koala')">
+                    <div class="avatar-icon">🐨</div>
+                    <p>Chill Koala</p>
+                </div>
+                <div class="avatar-option" data-avatar="🦁" onclick="selectAvatar('🦁', 'Lion')">
+                    <div class="avatar-icon">🦁</div>
+                    <p>Brave Lion</p>
+                </div>
+                <div class="avatar-option" data-avatar="🐸" onclick="selectAvatar('🐸', 'Frog')">
+                    <div class="avatar-icon">🐸</div>
+                    <p>Smart Frog</p>
+                </div>
+                <div class="avatar-option" data-avatar="🦉" onclick="selectAvatar('🦉', 'Owl')">
+                    <div class="avatar-icon">🦉</div>
+                    <p>Night Owl</p>
+                </div>
+                <div class="avatar-option" data-avatar="🐧" onclick="selectAvatar('🐧', 'Penguin')">
+                    <div class="avatar-icon">🐧</div>
+                    <p>Cool Penguin</p>
+                </div>
+                <div class="avatar-option" data-avatar="🦄" onclick="selectAvatar('🦄', 'Unicorn')">
+                    <div class="avatar-icon">🦄</div>
+                    <p>Magic Unicorn</p>
+                </div>
+                <div class="avatar-option" data-avatar="🐉" onclick="selectAvatar('🐉', 'Dragon')">
+                    <div class="avatar-icon">🐉</div>
+                    <p>Fire Dragon</p>
+                </div>
+                <div class="avatar-option" data-avatar="🦖" onclick="selectAvatar('🦖', 'Dino')">
+                    <div class="avatar-icon">🦖</div>
+                    <p>Rex Dino</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="app.js"></script>
+    <script>
+        // Check if user is registered
+        const currentUser = JSON.parse(sessionStorage.getItem('currentUser'));
+        if (!currentUser) {
+            window.location.href = 'index.html';
+        }
+
+        function selectAvatar(emoji, name) {
+            // Save avatar to user data
+            currentUser.avatar = emoji;
+            currentUser.avatarName = name;
+            sessionStorage.setItem('currentUser', JSON.stringify(currentUser));
+            
+            // Animate selection
+            const allAvatars = document.querySelectorAll('.avatar-option');
+            allAvatars.forEach(av => av.classList.remove('selected'));
+            event.currentTarget.classList.add('selected');
+            
+            // Navigate after animation
+            setTimeout(() => {
+                window.location.href = 'user-test-selection.html';
+            }, 500);
+        }
+    </script>
+</body>
+</html>

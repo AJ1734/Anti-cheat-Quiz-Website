@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Select Test</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+    <div class="container">
+        <div class="card wide animated-card">
+            <div class="header">
+                <div class="test-header-left">
+                    <div id="userAvatar" class="user-avatar"></div>
+                    <div>
+                        <h1>📋 Select a Test</h1>
+                        <div id="userInfo" class="user-info"></div>
+                    </div>
+                </div>
+                <a href="index.html" class="btn btn-secondary">🚪 Logout</a>
+            </div>
+            <div id="testList" class="test-list"></div>
+        </div>
+    </div>
+    <script src="app.js"></script>
+    <script>
+        // Check if user is registered
+        const currentUser = JSON.parse(sessionStorage.getItem('currentUser'));
+        if (!currentUser) {
+            window.location.href = 'index.html';
+        }
+
+        // Check if user is banned
+        const bannedUsers = JSON.parse(localStorage.getItem('bannedUsers')) || [];
+        const userKey = `${currentUser.email}_${currentUser.regNumber}`;
+        if (bannedUsers.includes(userKey)) {
+            document.getElementById('userInfo').innerHTML = '<span style="color: red;">You are banned from taking tests</span>';
+            document.getElementById('testList').innerHTML = '<p class="no-tests" style="color: red;">You have been banned from taking tests due to tab switching violations. Please contact the administrator.</p>';
+        } else {
+            // Display user info and avatar
+            document.getElementById('userInfo').textContent = `Welcome, ${currentUser.name}`;
+            document.getElementById('userAvatar').textContent = currentUser.avatar || '🧑';
+            loadTests();
+        }
+
+        function loadTests() {
+            // Load available tests
+            const tests = JSON.parse(localStorage.getItem('tests')) || [];
+            const testListDiv = document.getElementById('testList');
+            const userKey = `${currentUser.email}_${currentUser.regNumber}`;
+            
+            // Get completed tests for this user
+            const completedTests = JSON.parse(localStorage.getItem('completedTests')) || {};
+            const userCompletedTests = completedTests[userKey] || [];
+
+            if (tests.length === 0) {
+                testListDiv.innerHTML = '<p class="no-tests">No tests available. Please contact administrator.</p>';
+            } else {
+                testListDiv.innerHTML = '';
+                tests.forEach((test, index) => {
+                    const testCard = document.createElement('div');
+                    testCard.className = 'test-card gamified-test-card';
+                    const totalQuestions = test.sections.reduce((sum, s) => sum + s.questions.length, 0);
+                    const timerInfo = test.timer ? `<p>⏱️ Time Limit: ${test.timer} minutes</p>` : '';
+                    
+                    // Check if user has already completed this test
+                    const isCompleted = userCompletedTests.includes(test.name);
+                    
+                    let buttonHTML;
+                    if (isCompleted) {
+                        buttonHTML = '<button class="btn btn-secondary" disabled>✅ Already Completed</button>';
+                    } else {
+                        buttonHTML = `<button class="btn btn-primary pulse" onclick="startTest(${index})">Start Test 🚀</button>`;
+                    }
+                    
+                    testCard.innerHTML = `
+                        <div class="test-icon">📖</div>
+                        <h3>${test.name}</h3>
+                        <p>📋 Sections: ${test.sections.length}</p>
+                        <p>❓ Questions: ${totalQuestions}</p>
+                        ${timerInfo}
+                        ${isCompleted ? '<p style="color: #28a745; font-weight: bold;">✅ You have already completed this test</p>' : ''}
+                        ${buttonHTML}
+                    `;
+                    testListDiv.appendChild(testCard);
+                });
+            }
+        }
+
+        function startTest(testIndex) {
+            sessionStorage.setItem('currentTestIndex', testIndex);
+            window.location.href = 'test-page.html';
+        }
+    </script>
+</body>
+</html>

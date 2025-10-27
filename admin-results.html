@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Results - Admin</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <div class="card wide">
+            <div class="header">
+                <h1>Test Results</h1>
+                <div>
+                    <a href="admin-dashboard.html" class="btn btn-secondary">Back to Dashboard</a>
+                    <a href="index.html" class="btn btn-secondary">Logout</a>
+                </div>
+            </div>
+            
+            <div class="admin-actions">
+                <button class="btn btn-primary" onclick="downloadCSV()">📥 Download All Results</button>
+                <button class="btn btn-primary" onclick="downloadCurrentTestCSV()" id="downloadCurrentTestBtn" disabled>📥 Download Current Test</button>
+                <button class="btn btn-secondary" onclick="clearAllResults()">🗑️ Clear All Results</button>
+            </div>
+
+            <div class="filter-section">
+                <label for="testFilter">🔍 Filter by Test:</label>
+                <select id="testFilter" onchange="filterResults()">
+                    <option value="">📋 All Tests</option>
+                </select>
+                <div id="testStats" class="test-stats"></div>
+            </div>
+
+            <div id="resultsTable">
+                <table class="results-table">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Reg Number</th>
+                            <th>Test Name</th>
+                            <th>Score</th>
+                            <th>Percentage</th>
+                            <th>Date</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="resultsBody"></tbody>
+                </table>
+                <p id="noResults" class="no-tests" style="display: none;">No results available.</p>
+            </div>
+
+            <div id="bannedUsersSection">
+                <h2>Banned Users</h2>
+                <div id="bannedUsersList"></div>
+                <button class="btn btn-secondary" onclick="clearBannedUsers()">Clear All Bans</button>
+            </div>
+        </div>
+    </div>
+    <script src="app.js"></script>
+    <script>
+        // Check admin authentication
+        if (sessionStorage.getItem('isAdmin') !== 'true') {
+            window.location.href = 'admin-login.html';
+        }
+
+        let allResults = [];
+        let currentFilter = '';
+
+        function loadResults() {
+            allResults = JSON.parse(localStorage.getItem('testResults')) || [];
+            
+            // Populate test filter dropdown
+            const testFilter = document.getElementById('testFilter');
+            const uniqueTests = [...new Set(allResults.map(r => r.testName))];
+            
+            testFilter.innerHTML = '<option value="">All Tests</option>';
+            uniqueTests.forEach(testName => {
+                const option = document.createElement('option');
+                option.value = testName;
+                option.textContent = testName;
+                testFilter.appendChild(option);
+            });
+
+            filterResults();
+            loadBannedUsers();
+        }
+
+        function filterResults() {
+            currentFilter = document.getElementById('testFilter').value;
+            const downloadBtn = document.getElementById('downloadCurrentTestBtn');
+            
+            let filteredResults = allResults;
+            if (currentFilter) {
+                filteredResults = allResults.filter(r => r.testName === currentFilter);
+                downloadBtn.disabled = false;
+                downloadBtn.textContent = `📥 Download "${currentFilter}" Results`;
+            } else {
+                downloadBtn.disabled = true;
+                downloadBtn.textContent = '📥 Download Current Test';
+            }
+
+            displayResults(filteredResults);
+            updateTestStats(filteredResults);
+        }
+
+        function updateTestStats(results) {
+            const testStatsDiv = document.getElementById('testStats');
+            
+            if (currentFilter) {
+                // Show stats for selected test
+                const testResults = results;
+                const totalAttempts = testResults.length;
+                const normalSubmissions = testResults.filter(r => !r.autoSubmitted).length;
+                const violations = testResults.filter(r => r.autoSubmitted).length;
+                const avgScore = testResults.length > 0 ? 
+                    (testResults.reduce((sum, r) => sum + parseFloat(r.percentage), 0) / testResults.length).toFixed(1) : 0;
+                
+                testStatsDiv.innerHTML = `
+                    <h4>📊 Statistics for "${currentFilter}"</h4>
+                    <div class="test-stat-item">
+                        <span class="test-stat-label">Total Attempts:</span>
+                        <span class="test-stat-value">${totalAttempts}</span>
+                    </div>
+                    <div class="test-stat-item">
+                        <span class="test-stat-label">Normal Submissions:</span>
+                        <span class="test-stat-value" style="color: #28a745;">${normalSubmissions}</span>
+                    </div>
+                    <div class="test-stat-item">
+                        <span class="test-stat-label">Violations:</span>
+                        <span class="test-stat-value" style="color: #dc3545;">${violations}</span>
+                    </div>
+                    <div class="test-stat-item">
+                        <span class="test-stat-label">Average Score:</span>
+                        <span class="test-stat-value">${avgScore}%</span>
+                    </div>
+                `;
+            } else {
+                // Show overall stats
+                const uniqueTests = [...new Set(allResults.map(r => r.testName))];
+                const totalAttempts = allResults.length;
+                const normalSubmissions = allResults.filter(r => !r.autoSubmitted).length;
+                const violations = allResults.filter(r => r.autoSubmitted).length;
+                
+                testStatsDiv.innerHTML = `
+                    <h4>📊 Overall Statistics</h4>
+                    <div class="test-stat-item">
+                        <span class="test-stat-label">Total Tests:</span>
+                        <span class="test-stat-value">${uniqueTests.length}</span>
+                    </div>
+                    <div class="test-stat-item">
+                        <span class="test-stat-label">Total Attempts:</span>
+                        <span class="test-stat-value">${totalAttempts}</span>
+                    </div>
+                    <div class="test-stat-item">
+                        <span class="test-stat-label">Normal Submissions:</span>
+                        <span class="test-stat-value" style="color: #28a745;">${normalSubmissions}</span>
+                    </div>
+                    <div class="test-stat-item">
+                        <span class="test-stat-label">Violations:</span>
+                        <span class="test-stat-value" style="color: #dc3545;">${violations}</span>
+                    </div>
+                `;
+            }
+        }
+
+        function displayResults(results) {
+            const resultsBody = document.getElementById('resultsBody');
+            const noResults = document.getElementById('noResults');
+            
+            if (results.length === 0) {
+                resultsBody.innerHTML = '';
+                noResults.style.display = 'block';
+                return;
+            }
+
+            noResults.style.display = 'none';
+            resultsBody.innerHTML = '';
+
+            results.forEach(result => {
+                const row = document.createElement('tr');
+                const statusClass = result.autoSubmitted ? 'violation' : 'normal';
+                
+                row.innerHTML = `
+                    <td>${result.user.name}</td>
+                    <td>${result.user.email}</td>
+                    <td>${result.user.regNumber}</td>
+                    <td>${result.testName}</td>
+                    <td>${result.score}/${result.total}</td>
+                    <td>${result.percentage}%</td>
+                    <td>${new Date(result.date).toLocaleString()}</td>
+                    <td class="${statusClass}">${result.reason || 'Normal submission'}</td>
+                `;
+                resultsBody.appendChild(row);
+            });
+        }
+
+        function downloadCSV() {
+            if (allResults.length === 0) {
+                alert('No results to download.');
+                return;
+            }
+
+            // Create CSV content for ALL results
+            let csv = 'Name,Email,Registration Number,Test Name,Score,Total Questions,Percentage,Date,Status,Reason\n';
+            
+            allResults.forEach(result => {
+                const row = [
+                    `"${result.user.name}"`,
+                    `"${result.user.email}"`,
+                    `"${result.user.regNumber}"`,
+                    `"${result.testName}"`,
+                    result.score,
+                    result.total,
+                    result.percentage,
+                    `"${new Date(result.date).toLocaleString()}"`,
+                    result.autoSubmitted ? 'Auto-submitted' : 'Normal',
+                    `"${result.reason || 'Normal submission'}"`
+                ].join(',');
+                csv += row + '\n';
+            });
+
+            // Create download link
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `all-quiz-results-${new Date().toISOString().split('T')[0]}.csv`;
+            a.click();
+            window.URL.revokeObjectURL(url);
+        }
+
+        function downloadCurrentTestCSV() {
+            if (!currentFilter) {
+                alert('Please select a test first.');
+                return;
+            }
+
+            const testResults = allResults.filter(r => r.testName === currentFilter);
+            if (testResults.length === 0) {
+                alert(`No results found for "${currentFilter}".`);
+                return;
+            }
+
+            // Create CSV content for selected test only
+            let csv = 'Name,Email,Registration Number,Test Name,Score,Total Questions,Percentage,Date,Status,Reason\n';
+            
+            testResults.forEach(result => {
+                const row = [
+                    `"${result.user.name}"`,
+                    `"${result.user.email}"`,
+                    `"${result.user.regNumber}"`,
+                    `"${result.testName}"`,
+                    result.score,
+                    result.total,
+                    result.percentage,
+                    `"${new Date(result.date).toLocaleString()}"`,
+                    result.autoSubmitted ? 'Auto-submitted' : 'Normal',
+                    `"${result.reason || 'Normal submission'}"`
+                ].join(',');
+                csv += row + '\n';
+            });
+
+            // Create download link with test name in filename
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            const safeTestName = currentFilter.replace(/[^a-zA-Z0-9]/g, '_');
+            a.download = `${safeTestName}-results-${new Date().toISOString().split('T')[0]}.csv`;
+            a.click();
+            window.URL.revokeObjectURL(url);
+        }
+
+        function clearAllResults() {
+            if (confirm('Are you sure you want to delete all test results? This cannot be undone.')) {
+                localStorage.setItem('testResults', JSON.stringify([]));
+                loadResults();
+                alert('All results have been cleared.');
+            }
+        }
+
+        function loadBannedUsers() {
+            const bannedUsers = JSON.parse(localStorage.getItem('bannedUsers')) || [];
+            const bannedUsersList = document.getElementById('bannedUsersList');
+            
+            if (bannedUsers.length === 0) {
+                bannedUsersList.innerHTML = '<p>No banned users.</p>';
+                return;
+            }
+
+            bannedUsersList.innerHTML = '';
+            bannedUsers.forEach(userKey => {
+                const userDiv = document.createElement('div');
+                userDiv.className = 'banned-user-item';
+                userDiv.innerHTML = `
+                    <span>${userKey}</span>
+                    <button class="btn btn-danger btn-sm" onclick="unbanUser('${userKey}')">Unban</button>
+                `;
+                bannedUsersList.appendChild(userDiv);
+            });
+        }
+
+        function unbanUser(userKey) {
+            const bannedUsers = JSON.parse(localStorage.getItem('bannedUsers')) || [];
+            const index = bannedUsers.indexOf(userKey);
+            if (index > -1) {
+                bannedUsers.splice(index, 1);
+                localStorage.setItem('bannedUsers', JSON.stringify(bannedUsers));
+                loadBannedUsers();
+                alert('User unbanned successfully.');
+            }
+        }
+
+        function clearBannedUsers() {
+            if (confirm('Are you sure you want to clear all bans?')) {
+                localStorage.setItem('bannedUsers', JSON.stringify([]));
+                loadBannedUsers();
+                alert('All bans have been cleared.');
+            }
+        }
+
+        // Load results on page load
+        loadResults();
+    </script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <div class="card wide">
+            <div class="header">
+                <h1>Admin Dashboard</h1>
+                <a href="index.html" class="btn btn-secondary">Logout</a>
+            </div>
+            
+            <div class="admin-actions">
+                <button class="btn btn-primary" onclick="showCreateTest()">Create New Test</button>
+                <a href="admin-results.html" class="btn btn-secondary">View Test Results</a>
+            </div>
+
+            <div id="createTestSection" class="hidden">
+                <h2>Create/Edit Test</h2>
+                <div class="form-group">
+                    <label for="testName">Test Name</label>
+                    <input type="text" id="testName">
+                </div>
+                
+                <div class="form-group timer-section">
+                    <label>
+                        <input type="checkbox" id="enableTimer"> ⏱️ Enable Timer for this test
+                    </label>
+                    <div id="timerInputs" class="timer-inputs hidden">
+                        <label for="timerMinutes">Duration (minutes)</label>
+                        <input type="number" id="timerMinutes" min="1" max="300" value="30" placeholder="30">
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" id="showResultsToUsers" checked> 📊 Show results to users after test completion
+                    </label>
+                    <small style="color: #666; font-size: 12px; display: block; margin-top: 5px;">
+                        If unchecked, users will only see a completion message without their score/percentage
+                    </small>
+                </div>
+                
+                <div id="sectionsContainer"></div>
+                
+                <button class="btn btn-secondary" onclick="addSection()">Add Section</button>
+                <button class="btn btn-primary" onclick="saveTest()">Save Test</button>
+                <button class="btn btn-secondary" onclick="cancelEdit()">Cancel</button>
+            </div>
+
+            <div id="existingTests">
+                <h2>Existing Tests</h2>
+                <div id="testsList"></div>
+            </div>
+        </div>
+    </div>
+    <script src="app.js"></script>
+    <script src="admin.js"></script>
+</body>
+</html>

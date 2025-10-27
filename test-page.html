@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Take Test</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+    <div class="container test-container">
+        <div class="card wide test-card">
+            <div class="header">
+                <div class="test-header-left">
+                    <div id="userAvatar" class="user-avatar"></div>
+                    <div>
+                        <h1 id="testTitle"></h1>
+                        <div id="userInfo" class="user-info"></div>
+                    </div>
+                </div>
+                <div class="header-right">
+                    <div id="timerDisplay" class="timer-display hidden">
+                        <span class="timer-icon">⏱️</span>
+                        <span id="timerText" class="timer-text">00:00</span>
+                    </div>
+                    <div id="progressBar" class="progress-bar">
+                        <div id="progressFill" class="progress-fill"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="testContent"></div>
+            
+            <div class="test-actions">
+                <button class="btn btn-primary" onclick="window.submitTest()">🎯 Submit Test</button>
+                <a href="user-test-selection.html" class="btn btn-secondary">❌ Cancel</a>
+            </div>
+        </div>
+    </div>
+    <script src="app.js"></script>
+    <script>
+        // Check if user is registered
+        const currentUser = JSON.parse(sessionStorage.getItem('currentUser'));
+        if (!currentUser) {
+            window.location.href = 'index.html';
+        }
+
+        const testIndex = sessionStorage.getItem('currentTestIndex');
+        if (testIndex === null) {
+            window.location.href = 'user-test-selection.html';
+        }
+
+        const tests = JSON.parse(localStorage.getItem('tests')) || [];
+        const test = tests[testIndex];
+
+        if (!test) {
+            window.location.href = 'user-test-selection.html';
+        }
+
+        // Check if user is banned from taking tests
+        const bannedUsers = JSON.parse(localStorage.getItem('bannedUsers')) || [];
+        const userKey = `${currentUser.email}_${currentUser.regNumber}`;
+        if (bannedUsers.includes(userKey)) {
+            alert('You have been banned from taking tests due to tab switching violations.');
+            window.location.href = 'user-test-selection.html';
+        }
+
+        // Tab switch and split screen detection
+        let tabSwitchCount = 0;
+        let splitScreenCount = 0;
+        let testSubmitted = false;
+        let testStartWidth = window.innerWidth;
+        let testStartHeight = window.innerHeight;
+        let windowMinimizeCount = 0;
+        let isMaximized = false;
+        let securityInitialized = false;
+
+        // Enter fullscreen and maximize window
+        function enterFullscreen() {
+            const elem = document.documentElement;
+            if (elem.requestFullscreen) {
+                elem.requestFullscreen();
+            } else if (elem.webkitRequestFullscreen) {
+                elem.webkitRequestFullscreen();
+            } else if (elem.msRequestFullscreen) {
+                elem.msRequestFullscreen();
+            }
+        }
+
+        // Check if window is maximized
+        function checkWindowMaximized() {
+            const currentWidth = window.innerWidth;
+            const currentHeight = window.innerHeight;
+            const screenWidth = screen.width;
+            const screenHeight = screen.height;
+            
+            // Consider maximized if window takes up most of the screen (accounting for taskbar)
+            isMaximized = (currentWidth >= screenWidth * 0.95 && currentHeight >= screenHeight * 0.85);
+            return isMaximized;
+        }
+
+        // Handle window minimize/maximize
+        function handleWindowStateChange() {
+            if (!testSubmitted && securityInitialized) {
+                if (!checkWindowMaximized()) {
+                    windowMinimizeCount++;
+                    if (windowMinimizeCount === 1) {
+                        alert('⚠️ WARNING: Window must be maximized! Please maximize the window immediately. This is your first warning.');
+                    } else if (windowMinimizeCount >= 2) {
+                        alert('❌ Second violation detected! Your test is being auto-submitted due to window minimization.');
+                        window.submitTest(true, 'Window minimization violation');
+                    }
+                } else {
+                    // Window is maximized, reset counter
+                    windowMinimizeCount = 0;
+                }
+            }
+        }
+
+        // Detect when user leaves the page (tab switch, minimize, etc.)
+        document.addEventListener('visibilitychange', function() {
+            if (document.hidden && !testSubmitted && securityInitialized) {
+                tabSwitchCount++;
+                
+                if (tabSwitchCount === 1) {
+                    alert('WARNING: Tab switching detected! This is your first warning. One more violation and your test will be auto-submitted and you will be banned.');
+                } else if (tabSwitchCount >= 2) {
+                    alert('Second tab switch detected! Your test is being auto-submitted and you are banned from taking tests.');
+                    
+                    // Ban the user
+                    const bannedUsers = JSON.parse(localStorage.getItem('bannedUsers')) || [];
+                    bannedUsers.push(userKey);
+                    localStorage.setItem('bannedUsers', JSON.stringify(bannedUsers));
+                    
+                    // Auto-submit with flag
+                    window.submitTest(true, 'Tab switching violation');
+                }
+            }
+        });
+
+        // Split screen detection
+        function detectSplitScreen() {
+            if (!testSubmitted && securityInitialized) {
+                const currentWidth = window.innerWidth;
+                const currentHeight = window.innerHeight;
+                
+                // Check if window size has changed significantly (indicating split screen)
+                const widthChange = Math.abs(currentWidth - testStartWidth);
+                const heightChange = Math.abs(currentHeight - testStartHeight);
+                
+                // If window size changed by more than 200px, likely split screen
+                if ((widthChange > 200 || heightChange > 200)) {
+                    splitScreenCount++;
+                    if (splitScreenCount === 1) {
+                        alert('WARNING: Split screen or window resizing detected! This is your first warning. One more violation and your test will be auto-submitted and you will be banned.');
+                    } else if (splitScreenCount >= 2) {
+                        alert('Second split screen violation detected! Your test is being auto-submitted and you are banned from taking tests.');
+                        
+                        // Ban the user
+                        const bannedUsers = JSON.parse(localStorage.getItem('bannedUsers')) || [];
+                        bannedUsers.push(userKey);
+                        localStorage.setItem('bannedUsers', JSON.stringify(bannedUsers));
+                        
+                        // Auto-submit with flag
+                        window.submitTest(true, 'Split screen violation');
+                    }
+                }
+            }
+        }
+
+        // Monitor window resize for split screen detection and window state
+        window.addEventListener('resize', function() {
+            detectSplitScreen();
+            handleWindowStateChange();
+        });
+
+        // Monitor window focus/blur for minimization detection
+        window.addEventListener('blur', function() {
+            if (!testSubmitted && securityInitialized) {
+                setTimeout(() => {
+                    if (!checkWindowMaximized()) {
+                        handleWindowStateChange();
+                    }
+                }, 100);
+            }
+        });
+
+        window.addEventListener('focus', function() {
+            if (!testSubmitted && securityInitialized) {
+                setTimeout(() => {
+                    if (checkWindowMaximized()) {
+                        windowMinimizeCount = 0; // Reset if window is properly maximized
+                    }
+                }, 100);
+            }
+        });
+
+        // Detect fullscreen exit
+        document.addEventListener('fullscreenchange', function() {
+            if (!document.fullscreenElement && !testSubmitted && securityInitialized) {
+                enterFullscreen();
+            }
+        });
+
+        // Enter fullscreen on load
+        window.addEventListener('load', function() {
+            enterFullscreen();
+        });
+
+        // Display user info, avatar and test title
+        document.getElementById('userInfo').textContent = currentUser.name;
+        document.getElementById('testTitle').textContent = test.name;
+        document.getElementById('userAvatar').textContent = currentUser.avatar || '🧑';
+
+        // Section Timer functionality
+        let sectionTimerInterval = null;
+        let currentSectionIndex = 0;
+        let sectionTimeRemaining = 0;
+        let sectionStartTime = null;
+        let sectionSubmitted = false;
+
+        // Initialize section timer
+        function initializeSectionTimer() {
+            if (test.sections && test.sections.length > 0) {
+                // Check if section has timer
+                const currentSection = test.sections[currentSectionIndex];
+                if (currentSection.timer) {
+                    sectionTimeRemaining = currentSection.timer * 60; // Convert minutes to seconds
+                    sectionStartTime = Date.now();
+                    sectionSubmitted = false; // Reset section submitted flag
+                    
+                    // Show timer
+                    document.getElementById('timerDisplay').classList.remove('hidden');
+                    updateSectionTimerDisplay();
+                    
+                    sectionTimerInterval = setInterval(() => {
+                        sectionTimeRemaining--;
+                        updateSectionTimerDisplay();
+                        
+                        // 5-minute warning
+                        if (sectionTimeRemaining === 300) {
+                            alert('⚠️ WARNING: 5 minutes remaining for this section!');
+                        }
+                        
+                        if (sectionTimeRemaining <= 0) {
+                            clearInterval(sectionTimerInterval);
+                            sectionTimerInterval = null;
+                            alert('⏰ Time is up for this section! Auto-submitting section and moving to next.');
+                            window.submitCurrentSection();
+                        }
+                    }, 1000);
+                } else {
+                    // No timer for this section, hide timer display
+                    document.getElementById('timerDisplay').classList.add('hidden');
+                    sectionSubmitted = false;
+                }
+            }
+        }
+
+        function updateSectionTimerDisplay() {
+            const minutes = Math.floor(sectionTimeRemaining / 60);
+            const seconds = sectionTimeRemaining % 60;
+            const timerText = document.getElementById('timerText');
+            timerText.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+            
+            // Change color when time is running out
+            if (sectionTimeRemaining <= 60) {
+                timerText.style.color = '#dc3545'; // Red
+                timerText.style.animation = 'pulse 1s ease infinite';
+            } else if (sectionTimeRemaining <= 300) {
+                timerText.style.color = '#ffc107'; // Yellow
+            }
+        }
+
+        // Make submitCurrentSection globally accessible
+        window.submitCurrentSection = function() {
+            if (sectionSubmitted) return;
+            sectionSubmitted = true;
+            
+            // Clear current section timer
+            if (sectionTimerInterval) {
+                clearInterval(sectionTimerInterval);
+                sectionTimerInterval = null;
+            }
+            
+            // Move to next section or finish test
+            currentSectionIndex++;
+            if (currentSectionIndex < test.sections.length) {
+                // Move to next section
+                alert('Moving to next section...');
+                renderCurrentSection();
+                initializeSectionTimer();
+            } else {
+                // All sections completed
+                alert('All sections completed! Submitting test...');
+                window.submitTest(false, 'All sections completed');
+            }
+        };
+
+        // Track user interactions
+        const allInputs = document.querySelectorAll('input[type="radio"], input[type="checkbox"]');
+
+        // Update progress bar
+        function updateProgress() {
+            const totalInputs = document.querySelectorAll('input[type="radio"], input[type="checkbox"]').length;
+            const checkedInputs = document.querySelectorAll('input[type="radio"]:checked, input[type="checkbox"]:checked').length;
+            const progress = (checkedInputs / totalInputs) * 100;
+            document.getElementById('progressFill').style.width = progress + '%';
+        }
+
+        allInputs.forEach(input => {
+            input.addEventListener('change', updateProgress);
+        });
+
+        // Render current section only
+        function renderCurrentSection() {
+            const testContent = document.getElementById('testContent');
+            testContent.innerHTML = '';
+            
+            if (currentSectionIndex < test.sections.length) {
+                const section = test.sections[currentSectionIndex];
+                const sectionDiv = document.createElement('div');
+                sectionDiv.className = 'section';
+                sectionDiv.innerHTML = `<h2>Section ${currentSectionIndex + 1}: ${section.name}</h2>`;
+
+                let questionCounter = 1;
+                section.questions.forEach((question, questionIndex) => {
+                    const questionDiv = document.createElement('div');
+                    questionDiv.className = 'question';
+                    
+                    const inputType = question.multipleAnswers ? 'checkbox' : 'radio';
+                    const inputName = `q_${currentSectionIndex}_${questionIndex}`;
+                    
+                    let optionsHTML = '';
+                    question.options.forEach((option, optionIndex) => {
+                        optionsHTML += `
+                            <label class="option">
+                                <input type="${inputType}" name="${inputName}" value="${optionIndex}" data-question="${currentSectionIndex}-${questionIndex}">
+                                ${option}
+                            </label>
+                        `;
+                    });
+
+                    const multipleAnswerIndicator = question.multipleAnswers ? 
+                        '<span style="color: #ff6b35; font-weight: bold; font-size: 14px;"> (Multiple Answers Question)</span>' : 
+                        '<span style="color: #28a745; font-weight: bold; font-size: 14px;"> (Single Answer Question)</span>';
+                    
+                    questionDiv.innerHTML = `
+                        <p class="question-text"><strong>Q${questionCounter}.</strong> ${question.text}${multipleAnswerIndicator}</p>
+                        <div class="options">
+                            ${optionsHTML}
+                        </div>
+                    `;
+                    
+                    sectionDiv.appendChild(questionDiv);
+                    questionCounter++;
+                });
+
+                testContent.appendChild(sectionDiv);
+                
+                // Add section navigation
+                const navigationDiv = document.createElement('div');
+                navigationDiv.className = 'section-navigation';
+                navigationDiv.innerHTML = `
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 20px; padding: 15px; background: #f8f9fa; border-radius: 8px;">
+                        <span>Section ${currentSectionIndex + 1} of ${test.sections.length}</span>
+                        <button type="button" class="btn btn-primary" onclick="submitCurrentSection()">Submit Section & Continue</button>
+                    </div>
+                `;
+                testContent.appendChild(navigationDiv);
+            }
+        }
+
+        // Initialize with first section
+        renderCurrentSection();
+        initializeSectionTimer();
+        
+        // Initialize security after test starts
+        setTimeout(() => {
+            securityInitialized = true;
+            testStartWidth = window.innerWidth;
+            testStartHeight = window.innerHeight;
+            console.log('Security initialized. Test dimensions:', testStartWidth, 'x', testStartHeight);
+        }, 2000); // Wait 2 seconds after test starts
+
+        // Make submitTest globally accessible
+        window.submitTest = function(autoSubmitted = false, reason = null) {
+            if (testSubmitted) return;
+            testSubmitted = true;
+            
+            // Clear timer if running
+            if (sectionTimerInterval) {
+                clearInterval(sectionTimerInterval);
+            }
+
+            let score = 0;
+            let totalQuestions = 0;
+
+            test.sections.forEach((section, sectionIndex) => {
+                section.questions.forEach((question, questionIndex) => {
+                    totalQuestions++;
+                    const inputName = `q_${sectionIndex}_${questionIndex}`;
+                    const selectedInputs = document.querySelectorAll(`input[name="${inputName}"]:checked`);
+                    
+                    const selectedAnswers = Array.from(selectedInputs).map(input => parseInt(input.value));
+                    const correctAnswers = question.correctAnswers;
+
+                    // Check if answers match
+                    if (selectedAnswers.length === correctAnswers.length && 
+                        selectedAnswers.every(ans => correctAnswers.includes(ans))) {
+                        score++;
+                    }
+                });
+            });
+
+            const percentage = ((score / totalQuestions) * 100).toFixed(2);
+            
+            // Save result
+            const result = {
+                user: currentUser,
+                testName: test.name,
+                score: score,
+                total: totalQuestions,
+                percentage: percentage,
+                date: new Date().toISOString(),
+                autoSubmitted: autoSubmitted,
+                reason: reason || (autoSubmitted ? 'Tab switching violation' : 'Normal submission')
+            };
+
+            const results = JSON.parse(localStorage.getItem('testResults')) || [];
+            results.push(result);
+            localStorage.setItem('testResults', JSON.stringify(results));
+
+            // Mark test as completed for this user
+            const userKey = `${currentUser.email}_${currentUser.regNumber}`;
+            const completedTests = JSON.parse(localStorage.getItem('completedTests')) || {};
+            if (!completedTests[userKey]) {
+                completedTests[userKey] = [];
+            }
+            if (!completedTests[userKey].includes(test.name)) {
+                completedTests[userKey].push(test.name);
+                localStorage.setItem('completedTests', JSON.stringify(completedTests));
+            }
+
+            if (!autoSubmitted) {
+                // Check if results should be shown to users
+                if (test.showResultsToUsers === false) {
+                    alert('Test submitted successfully! Thank you for taking the test.');
+                } else {
+                    alert(`Test submitted successfully!\n\nYour Score: ${score}/${totalQuestions}\nPercentage: ${percentage}%\n\nThank you for taking the test.`);
+                }
+            }
+            
+            // Exit fullscreen before navigating
+            if (document.exitFullscreen) {
+                document.exitFullscreen();
+            }
+            
+            window.location.href = 'user-test-selection.html';
+        }
+    </script>
+</body>
+</html>
